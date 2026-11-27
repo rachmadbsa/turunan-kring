@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Turunan Kring</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- HALAMAN LOGIN -->
+  <section id="loginView" class="login-wrap hidden">
+    <div class="login-card">
+      <h1>Turunan Kring</h1>
+      <p id="loginOrgTitle">Turunan 08 Klunting</p>
+      <div id="loginErr" class="login-err hidden"></div>
+      <form onsubmit="handleLogin(event)">
+        <div class="field" style="margin-bottom:10px;">
+          <label>Username</label>
+          <input type="text" id="loginUser" autocomplete="username" placeholder="Masukkan username" required />
+        </div>
+        <div class="field" style="margin-bottom:16px;">
+          <label>Password</label>
+          <input type="password" id="loginPass" autocomplete="current-password" placeholder="Masukkan password" required />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Masuk</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="appShell" class="hidden">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Turunan Kring</h1>
+        <small id="orgTitle">Turunan 08 Klunting</small>
+      </div>
+      <div class="top-right">
+        <nav class="tabs" id="desktopTabs">
+          <button class="tab-btn active admin-only" data-tab="kas">Monitoring Kas</button>
+          <button class="tab-btn" data-tab="jimpitan">Jimpitan QR</button>
+          <button class="tab-btn admin-only" data-tab="penduduk">Penduduk &amp; QR</button>
+          <button class="tab-btn admin-only" data-tab="users">User &amp; Role</button>
+        </nav>
+        <span class="user-chip" id="userBadge">-</span>
+        <button class="btn btn-outline btn-sm" style="background:#1e293b;color:#fff;border-color:#334155;" onclick="handleLogout()">Keluar</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- TAB 1: MONITORING KAS UTAMA (ADMIN) -->
+      <section id="tab-kas" class="panel admin-only">
+        <div class="cards">
+          <div class="card">
+            <div class="card-label">Saldo Kas</div>
+            <div class="card-value text-primary" id="sumBalance">Rp 0</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Total Pemasukan</div>
+            <div class="card-value text-in" id="sumIn">Rp 0</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Total Pengeluaran</div>
+            <div class="card-value text-out" id="sumOut">Rp 0</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Jimpitan (Terhubung)</div>
+            <div class="card-value" id="sumJimpitan">Rp 0</div>
+            <button class="link-btn no-print" onclick="switchTab('jimpitan')" style="font-size:0.78rem;margin-top:4px;">Monitoring Jimpitan →</button>
+          </div>
+        </div>
+
+        <div class="box no-print">
+          <div class="box-header">
+            <h2>Filter &amp; Aksi Kas</h2>
+            <div class="row">
+              <button class="btn btn-primary" onclick="openTxModal()">+ Catat Transaksi</button>
+              <button class="btn btn-outline" onclick="exportCsv()">CSV</button>
+              <button class="btn btn-outline" onclick="printReport()">Cetak</button>
+            </div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Dari Tanggal</label><input type="date" id="fFrom" /></div>
+            <div class="field"><label>Sampai Tanggal</label><input type="date" id="fTo" /></div>
+            <div class="field">
+              <label>Jenis</label>
+              <select id="fType">
+                <option value="">Semua</option>
+                <option value="in">Pemasukan</option>
+                <option value="out">Pengeluaran</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Sumber</label>
+              <select id="fSource">
+                <option value="">Semua</option>
+                <option value="manual">Manual</option>
+                <option value="jimpitan">Jimpitan</option>
+              </select>
+            </div>
+            <div class="field" style="min-width:100%;"><label>Cari</label><input type="text" id="fQuery" placeholder="Kategori, keterangan, no rumah, KK..." /></div>
+            <button class="btn btn-outline btn-sm" onclick="resetFilters()">Reset Filter</button>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-header">
+            <h2>Riwayat Transaksi</h2>
+            <small id="filteredInfo" style="color:var(--muted)"></small>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Tanggal</th>
+                  <th>Jenis</th>
+                  <th>Sumber</th>
+                  <th>Kategori</th>
+                  <th>Keterangan</th>
+                  <th class="no-print">Bukti</th>
+                  <th class="num">Nominal</th>
+                  <th class="no-print">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="txBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: INPUT & MONITORING JIMPITAN (ADMIN & USER) -->
+      <section id="tab-jimpitan" class="panel">
+        <div class="cards">
+          <div class="card">
+            <div class="card-label">Nominal / Scan</div>
+            <div class="card-value text-primary" id="jNominalDisplay">Rp 0</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Setoran Hari Dipilih</div>
+            <div class="card-value text-in" id="jDateTotal">Rp 0</div>
+            <small id="jProgressText" style="color:var(--muted)">0 / 0 KK</small>
+          </div>
+          <div class="card admin-only">
+            <div class="card-label">Total Bulan Dipilih</div>
+            <div class="card-value" id="jMonthTotal">Rp 0</div>
+          </div>
+          <div class="card admin-only">
+            <div class="card-label">Total Jimpitan (Kas Utama)</div>
+            <div class="card-value" id="jAllTotal">Rp 0</div>
+            <button class="link-btn no-print" onclick="viewJimpitanInMain()" style="font-size:0.78rem;margin-top:4px;">Lihat di Kas Utama →</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="box">
+            <div class="box-header">
+              <h2>Scan QR Jimpitan</h2>
+              <div class="row">
+                <button class="btn btn-primary" id="btnStartCam" onclick="startCamera()">Mulai Kamera</button>
+                <button class="btn btn-outline" id="btnStopCam" onclick="stopCamera()" style="display:none;">Stop Kamera</button>
+              </div>
+            </div>
+            <div class="scanner-box">
+              <video id="qrVideo" playsinline muted style="display:none;"></video>
+              <div id="camPlaceholder" style="padding:20px;text-align:center;">
+                Tekan <b>Mulai Kamera</b> lalu arahkan ke QR Code rumah warga.<br />
+                <small>Otomatis tercatat ke sistem tanpa input manual.</small>
+              </div>
+            </div>
+            <div class="row" style="margin-top:10px;">
+              <div class="field">
+                <label>Tanggal Scan</label>
+                <input type="date" id="jDate" />
+              </div>
+              <div class="field">
+                <label>Scan Foto QR (opsional)</label>
+                <input type="file" id="qrFileInput" accept="image/*" />
+              </div>
+            </div>
+            <form class="row" style="margin-top:8px;" onsubmit="manualCodeSubmit(event)">
+              <div class="field">
+                <label>Input Kode Manual (Darurat)</label>
+                <input type="text" id="manualQrCode" placeholder="Contoh: KT-001" />
+              </div>
+              <button type="submit" class="btn btn-outline">Input</button>
+            </form>
+            <div id="scanStatus" class="scan-status"></div>
+          </div>
+
+          <div class="box">
+            <div class="admin-only">
+              <div class="box-header"><h2>Pengaturan Jimpitan &amp; App</h2></div>
+              <form class="row" onsubmit="saveSettings(event)">
+                <div class="field">
+                  <label>Nama Wilayah / Organisasi</label>
+                  <input type="text" id="setOrgName" required />
+                </div>
+                <div class="field">
+                  <label>Nominal / Scan (Rp)</label>
+                  <input type="number" id="setNominal" min="100" step="100" required />
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Simpan Pengaturan</button>
+              </form>
+              <hr style="border:none;border-top:1px solid var(--border);margin:16px 0;" />
+            </div>
+
+            <div class="box-header">
+              <h3>Status Setoran KK (<span id="jDateLabel"></span>)</h3>
+            </div>
+            <div class="table-wrap" style="max-height:320px;overflow-y:auto;">
+              <table>
+                <thead>
+                  <tr><th>Rumah</th><th>Kepala Keluarga</th><th>Status</th><th class="num">Nominal</th></tr>
+                </thead>
+                <tbody id="jStatusBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="box admin-only">
+          <div class="box-header">
+            <h2>Riwayat Pemasukan Jimpitan</h2>
+            <div class="row">
+              <div class="field"><label>Bulan</label><input type="month" id="jMonth" /></div>
+              <button class="btn btn-outline btn-sm" onclick="viewJimpitanInMain()">Buka di Kas Utama</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Tanggal</th><th>Rumah</th><th>Kepala Keluarga</th><th>Kode</th><th class="num">Nominal</th><th>Kas Utama</th></tr>
+              </thead>
+              <tbody id="jHistoryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DATA PENDUDUK & CETAK QR (ADMIN) -->
+      <section id="tab-penduduk" class="panel admin-only">
+        <div class="box no-print">
+          <div class="box-header">
+            <h2 id="resFormTitle">Tambah Data Penduduk / KK</h2>
+            <button class="btn btn-primary" onclick="printAllQr()">Cetak Semua QR</button>
+          </div>
+          <form class="row" onsubmit="saveResident(event)">
+            <input type="hidden" id="resId" />
+            <div class="field"><label>Nomor Rumah</label><input type="text" id="resHouse" placeholder="123" required /></div>
+            <div class="field"><label>Kepala Keluarga</label><input type="text" id="resHead" placeholder="Bpk. Prabowo" required /></div>
+            <div class="field"><label>Kode QR (opsional)</label><input type="text" id="resCode" placeholder="Otomatis tidak diisi tidak apa" /></div>
+            <div class="field" id="resActiveWrap" style="display:none;">
+              <label>Status</label>
+              <select id="resActive">
+                <option value="1">Aktif</option>
+                <option value="0">Nonaktif</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Simpan</button>
+            <button type="button" class="btn btn-outline" id="resCancelBtn" onclick="resetResidentForm()" style="display:none;">Batal</button>
+          </form>
+        </div>
+
+        <div class="box">
+          <div class="box-header"><h2>Daftar Penduduk &amp; QR Code</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>QR</th><th>Rumah</th><th>Kepala Keluarga</th><th>Kode</th><th>Status</th><th class="no-print">Aksi</th></tr>
+              </thead>
+              <tbody id="resBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: MANAJEMEN USER & ROLE (ADMIN) -->
+      <section id="tab-users" class="panel admin-only">
+        <div class="box">
+          <div class="box-header"><h2 id="userFormTitle">Tambah User &amp; Role</h2></div>
+          <form class="row" onsubmit="saveUser(event)">
+            <input type="hidden" id="usrId" />
+            <div class="field"><label>Username</label><input type="text" id="usrUsername" placeholder="petugas1" required /></div>
+            <div class="field"><label>Nama Lengkap</label><input type="text" id="usrFullName" placeholder="Nama petugas" required /></div>
+            <div class="field">
+              <label>Role</label>
+              <select id="usrRole" required>
+                <option value="user">User Biasa (Scan Jimpitan)</option>
+                <option value="admin">Admin (Akses Penuh)</option>
+              </select>
+            </div>
+            <div class="field"><label id="usrPassLabel">Password</label><input type="password" id="usrPassword" placeholder="Min. 4 karakter" /></div>
+            <div class="field" id="usrActiveWrap" style="display:none;">
+              <label>Status</label>
+              <select id="usrActive">
+                <option value="1">Aktif</option>
+                <option value="0">Nonaktif</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Simpan User</button>
+            <button type="button" class="btn btn-outline" id="usrCancelBtn" onclick="resetUserForm()" style="display:none;">Batal</button>
+          </form>
+        </div>
+
+        <div class="box">
+          <div class="box-header"><h2>Daftar Akun Pengguna</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Username</th><th>Nama</th><th>Role</th><th>Status</th><th>Aksi</th></tr>
+              </thead>
+              <tbody id="usrBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM NAV MOBILE (ADMIN) -->
+    <nav class="bottom-nav no-print admin-only" id="mobileNav">
+      <button class="bnav-btn active" data-tab="kas">
+        <svg viewBox="0 0 24 24"><path d="M3 10h18M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/></svg>
+        <span>Kas</span>
+      </button>
+      <button class="bnav-btn" data-tab="jimpitan">
+        <svg viewBox="0 0 24 24"><path d="M4 7V4h3M20 7V4h-3M4 17v3h3M20 17v3h-3M7 12h10"/></svg>
+        <span>Jimpitan</span>
+      </button>
+      <button class="bnav-btn" data-tab="penduduk">
+        <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Penduduk</span>
+      </button>
+      <button class="bnav-btn" data-tab="users">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg>
+        <span>User</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- LEMBAR CETAK KARTU QR -->
+  <section id="qrPrintSheet" class="qr-print-sheet">
+    <h2 id="qrPrintHeader" style="margin:0 0 10px;font-size:1.1rem;">Kartu QR Turunan Kring</h2>
+    <div id="qrPrintGrid" class="qr-grid"></div>
+  </section>
+
+  <!-- MODAL TAMBAH / EDIT TRANSAKSI -->
+  <div id="txModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="txModalTitle">Catat Transaksi</h3>
+        <button class="btn btn-outline btn-sm" onclick="closeTxModal()">Tutup</button>
+      </div>
+      <form onsubmit="saveTransaction(event)">
+        <input type="hidden" id="txId" />
+        <div class="row">
+          <div class="field"><label>Tanggal</label><input type="date" id="txDate" required /></div>
+          <div class="field">
+            <label>Jenis</label>
+            <select id="txType" required>
+              <option value="in">Pemasukan</option>
+              <option value="out">Pengeluaran</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <div class="field"><label>Kategori</label><input type="text" id="txCategory" placeholder="Iuran, Donasi, Konsumsi..." required /></div>
+          <div class="field"><label>Nominal (Rp)</label><input type="number" id="txAmount" min="1" required /></div>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label>Keterangan / Dokumentasi Catatan</label>
+          <textarea id="txNote" rows="2" placeholder="Detail transaksi..."></textarea>
+        </div>
+        <div class="field" style="margin-top:8px;">
+          <label>Lampiran Foto / Nota (JPG/PNG/PDF, maks 5 MB)</label>
+          <input type="file" id="txProofInput" accept="image/*,application/pdf" />
+          <label id="txRemoveProofWrap" style="display:none;font-weight:normal;margin-top:4px;">
+            <input type="checkbox" id="txRemoveProof" /> Hapus bukti yang ada
+          </label>
+        </div>
+        <div class="row" style="justify-content:flex-end;margin-top:14px;">
+          <button type="button" class="btn btn-outline" onclick="closeTxModal()">Batal</button>
+          <button type="submit" class="btn btn-primary">Simpan Transaksi</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW BUKTI -->
+  <div id="proofModal" class="modal-backdrop" onclick="if(event.target===this)this.classList.remove('open')">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Dokumentasi Bukti Transaksi</h3>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('proofModal').classList.remove('open')">Tutup</button>
+      </div>
+      <div id="proofContent"></div>
+    </div>
+  </div>
+
+  <script src="/qr.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

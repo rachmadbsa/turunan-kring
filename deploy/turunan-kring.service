@@ -1,0 +1,22 @@
+[Unit]
+Description=Turunan Kring - Kas & Jimpitan
+After=network.target
+
+[Service]
+Type=simple
+User=kring
+Group=kring
+WorkingDirectory=/opt/turunan-kring
+ExecStart=/usr/bin/python3 -u /opt/turunan-kring/app.py --host 127.0.0.1 --port 8000
+Restart=on-failure
+RestartSec=3
+
+# Pengamanan dasar: app hanya boleh menulis ke foldernya sendiri
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/turunan-kring
+
+[Install]
+WantedBy=multi-user.target

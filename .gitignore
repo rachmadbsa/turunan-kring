@@ -1,0 +1,9 @@
+.DS_Store
+kas.db
+kas.db-*
+uploads/
+__pycache__/
+*.pyc
+*.pem
+*.key
+.env
